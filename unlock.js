@@ -12,7 +12,7 @@
    let result;req.onsuccess=()=>{result=req.result};tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('로그인 저장 실패'));
   });}finally{db.close();}
  }
- async function forget(){await storage('delete');}
+ async function forget(){await storage('delete');await window.DashboardRemember?.clear();}
  window.dashboardLogout=async()=>{
   try{await forget();location.reload();}
   catch{alert('자동 로그인 정보를 삭제하지 못했습니다. 브라우저의 이 사이트 데이터 삭제 후 다시 접속해 주세요.');}
@@ -43,7 +43,7 @@
    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(m.nonce),additionalData:new TextEncoder().encode('dashboard-v1')},key,await response.arrayBuffer());
    const payload=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).json();verified=true;
    let saved=true;
-   if(!savedKey){try{if(remember?.checked)await storage('put',passwordKey);else await forget();}catch{saved=false;}}
+   if(!savedKey){try{if(remember?.checked){await storage('put',passwordKey);await window.DashboardRemember?.save(passwordKey);}else await forget();}catch{saved=false;}}
    window.__DASHBOARD_DATA__=payload.data;document.open();document.write(payload.html);document.close();
    addLogout();new MutationObserver(addLogout).observe(document.body,{childList:true});
    if(!saved)alert('대시보드는 열렸지만 이 브라우저에서 자동 로그인을 저장할 수 없습니다. 다음 접속 때 비밀번호를 입력해 주세요.');
@@ -54,5 +54,5 @@
   }finally{busy=false;}
  }
  button.addEventListener('click',()=>unlock());input.addEventListener('keydown',e=>{if(e.key==='Enter')unlock();});
- (async()=>{button.disabled=true;try{const key=await storage('get');if(key)await unlock(key);}catch{}finally{if(!busy)button.disabled=false;}})();
+ (async()=>{button.disabled=true;try{const key=await storage('get')||await window.DashboardRemember?.get();if(key)await unlock(key);}catch{}finally{if(!busy)button.disabled=false;}})();
 })();
