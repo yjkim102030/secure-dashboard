@@ -71,6 +71,11 @@
     }
     else if(u.pathname==='/api/remark-views')result=await decrypt('remarks-'+(q.get('mode')||'bi')+'-'+date);
     else if(u.pathname==='/api/dashboard'){const tag=(q.get('mode')||'bi')+'|'+date;result=bundle.reports?.[tag]||await decrypt(bundle.reportAssets[tag]);}
+    else if(u.pathname==='/api/booking-trend'){
+     const booking=await decrypt('booking-trend-index'),month=q.get('month')||booking.default;
+     if(!booking.months.includes(month))throw Error('선택한 출발년월의 발매 자료가 없습니다.');
+     result=await decrypt('booking-trend-'+month);
+    }
     else if(u.pathname==='/api/supply-changes')result=await decrypt('supply-'+date);
     else if(u.pathname==='/api/companies')result=await decrypt('companies-'+date);
     else if(['/api/route','/api/route-fuel'].includes(u.pathname)){
