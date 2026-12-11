@@ -76,7 +76,9 @@
      if(!booking.months.includes(month))throw Error('선택한 출발년월의 발매 자료가 없습니다.');
      result=await decrypt('booking-trend-'+month);
     }
-    else if(u.pathname==='/api/supply-changes')result=await decrypt('supply-'+date);
+    else if(u.pathname==='/api/supply-changes'){
+     result={...await decrypt('supply-'+date),captures:Object.keys(manifest.assets).filter(key=>/^supply-\d{8}$/.test(key)).map(key=>key.slice(7)).sort().reverse()};
+    }
     else if(u.pathname==='/api/companies')result=await decrypt('companies-'+date);
     else if(['/api/route','/api/route-fuel'].includes(u.pathname)){
      const month=bundle.months.includes(q.get('month'))?q.get('month'):bundle.months[0];
