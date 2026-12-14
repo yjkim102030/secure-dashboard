@@ -70,7 +70,12 @@
      }
     }
     else if(u.pathname==='/api/remark-views')result=await decrypt('remarks-'+(q.get('mode')||'bi')+'-'+date);
-    else if(u.pathname==='/api/dashboard'){const tag=(q.get('mode')||'bi')+'|'+date;result=bundle.reports?.[tag]||await decrypt(bundle.reportAssets[tag]);}
+    else if(u.pathname==='/api/dashboard'){
+     const mode=q.get('mode')||'bi',history=mode==='fuel-estimate'?Object.keys(bundle.reportAssets||bundle.reports).filter(key=>key.startsWith('fuel-estimate|')).map(key=>key.split('|')[1]).sort().reverse():null;
+     const tag=mode+'|'+(history&&!history.includes(date)?history[0]:date);
+     result=bundle.reports?.[tag]||await decrypt(bundle.reportAssets[tag]);
+     if(history)result={...result,captures:history};
+    }
     else if(u.pathname==='/api/booking-trend'){
      const booking=await decrypt('booking-trend-index'),month=q.get('month')||booking.default;
      if(!booking.months.includes(month))throw Error('선택한 출발년월의 발매 자료가 없습니다.');
