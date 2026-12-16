@@ -71,10 +71,12 @@
     }
     else if(u.pathname==='/api/remark-views')result=await decrypt('remarks-'+(q.get('mode')||'bi')+'-'+date);
     else if(u.pathname==='/api/dashboard'){
-     const mode=q.get('mode')||'bi',history=mode==='fuel-estimate'?Object.keys(bundle.reportAssets||bundle.reports).filter(key=>key.startsWith('fuel-estimate|')).map(key=>key.split('|')[1]).sort().reverse():null;
-     const tag=mode+'|'+(history&&!history.includes(date)?history[0]:date);
-     result=bundle.reports?.[tag]||await decrypt(bundle.reportAssets[tag]);
-     if(history)result={...result,captures:history};
+     // A saved report's own date list ends at its publication date.
+     const mode=q.get('mode')||'bi',prefix=mode+'|';
+     const history=Object.keys(bundle.reportAssets||bundle.reports).filter(k=>k.startsWith(prefix)).map(k=>k.slice(prefix.length)).sort().reverse();
+     const tag=prefix+(mode==='fuel-estimate'&&!history.includes(date)?history[0]:date);
+     const report=bundle.reports?.[tag]||await decrypt(bundle.reportAssets[tag]);
+     result={...report,captures:history};
     }
     else if(u.pathname==='/api/booking-trend'){
      const booking=await decrypt('booking-trend-index'),month=q.get('month')||booking.default;
@@ -84,7 +86,10 @@
     else if(u.pathname==='/api/supply-changes'){
      result={...await decrypt('supply-'+date),captures:Object.keys(manifest.assets).filter(key=>/^supply-\d{8}$/.test(key)).map(key=>key.slice(7)).sort().reverse()};
     }
-    else if(u.pathname==='/api/companies')result=await decrypt('companies-'+date);
+    else if(u.pathname==='/api/companies'){
+     const captures=Object.keys(manifest.assets).filter(k=>/^companies-\d{8}$/.test(k)).map(k=>k.slice(10)).sort().reverse();
+     result={...await decrypt('companies-'+date),captures};
+    }
     else if(['/api/route','/api/route-fuel'].includes(u.pathname)){
      const month=bundle.months.includes(q.get('month'))?q.get('month'):bundle.months[0];
      const asset=(u.pathname==='/api/route-fuel'?'routes-fuel-':'routes-')+month,index=bundle.routeIndexes?.[asset];
