@@ -1,1 +1,1 @@
-{"version": 1, "algorithm": "AES-256-GCM", "kdf": "PBKDF2-SHA256", "iterations": 600000, "salt": "kBEfLlCDYSV1sEe7G0KPp9arU0V4l0F54Fwt8n3r+/Q=", "nonce": "hFHpXgZKQshjL+WQ", "payload": "dashboard.enc"}
+{"version": 1, "algorithm": "AES-256-GCM", "kdf": "PBKDF2-SHA256", "iterations": 600000, "salt": "UrrRDamHBkor1h7SR2JIiKwxYAv8tY/9MtUYB3v0YXM=", "nonce": "mHKGYZoAZqMa+tNQ", "payload": "dashboard.enc"}
