@@ -41,11 +41,21 @@
    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:decode(m.salt),iterations:m.iterations,hash:'SHA-256'},passwordKey,{name:'AES-GCM',length:256},false,['decrypt']);
    const names=m.parts||[m.payload];
    if(!Array.isArray(names)||!names.length||names.some(name=>!/^dashboard(?:[.]part[0-9]+)?[.]enc$/.test(name)))throw Error('지원하지 않는 자료 형식입니다.');
-   const chunks=await Promise.all(names.map(async name=>{
-    const response=await fetch(name,{cache:'no-store'});
-    if(!response.ok)throw Error('암호화 자료를 불러올 수 없습니다.');
-    return response.arrayBuffer();
-   }));
+   let received=0;
+   async function fetchPart(name){
+    let failure;
+    for(let attempt=0;attempt<3;attempt++){
+     try{
+      const response=await fetch(name+'?v='+encodeURIComponent(m.nonce),{cache:'no-store'});
+      if(!response.ok)throw Error('암호화 자료를 불러올 수 없습니다.');
+      const bytes=await response.arrayBuffer();
+      statusNode.textContent='암호화 자료 '+(++received)+' / '+names.length+' 불러오는 중…';
+      return bytes;
+     }catch(error){failure=error;}
+    }
+    throw failure;
+   }
+   const chunks=await Promise.all(names.map(fetchPart));
    const encrypted=await new Blob(chunks).arrayBuffer();
    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(m.nonce),additionalData:new TextEncoder().encode('dashboard-v1')},key,encrypted);
    const payload=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).json();verified=true;
