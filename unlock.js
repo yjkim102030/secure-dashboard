@@ -59,16 +59,18 @@
    const encrypted=await new Blob(chunks).arrayBuffer();
    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(m.nonce),additionalData:new TextEncoder().encode('dashboard-v1')},key,encrypted);
    statusNode.textContent='자료를 펼치고 있습니다…';
-   const decoded=new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'));
-   let payload;
-   if(m.format==='jsonl-v1'){
-    payload={};let pending='',records=0,lastPaint=performance.now();
+   async function readPayload(kind,progress){
+    const decoded=new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'));
+    if(m.format!=='jsonl-v1')return await new Response(decoded).json();
+    const result={};let fragments=[],records=0,lastPaint=performance.now();
     const reader=decoded.pipeThrough(new TextDecoderStream()).getReader();
+    const skipPrefix='{"p":["data","'+(kind==='sales'?'transport':'sales')+'"';
     function applyRecord(line){
+     if(line.startsWith(skipPrefix))return;
      const record=JSON.parse(line),path=record.p;
      if(!path.length)return;
      if(path.some(p=>['__proto__','constructor','prototype'].includes(p)))throw Error('지원하지 않는 자료 경로입니다.');
-     let parent=payload;for(const part of path.slice(0,-1))parent=parent[part];
+     let parent=result;for(const part of path.slice(0,-1))parent=parent[part];
      const name=path[path.length-1];
      if(record.t)parent[name]=record.t==='o'?{}:[];
      else if('i' in record){
@@ -76,26 +78,40 @@
       for(const row of record.v)parent[name].push(row);
      }else parent[name]=record.v;
     }
-    while(true){
-     const chunk=await reader.read();if(chunk.done)break;
-     pending+=chunk.value;let boundary;
-     while((boundary=pending.indexOf('\n'))>=0){
-      const line=pending.slice(0,boundary);pending=pending.slice(boundary+1);
-      if(line){
-       applyRecord(line);records++;
-       if(performance.now()-lastPaint>80){
-        statusNode.textContent='자료를 펼치고 있습니다… '+records.toLocaleString()+'개 묶음 처리';
-        await new Promise(resolve=>setTimeout(resolve,0));lastPaint=performance.now();
-       }
-      }
+    async function paint(){
+     if(performance.now()-lastPaint>80){
+      progress.textContent=(kind==='sales'?'발매':'운송')+' 자료를 펼치고 있습니다… '+records.toLocaleString()+'개 묶음 처리';
+      await new Promise(resolve=>setTimeout(resolve,0));lastPaint=performance.now();
      }
     }
-    if(pending.trim())applyRecord(pending);
-   }else payload=await new Response(decoded).json();
+    while(true){
+     const chunk=await reader.read();if(chunk.done)break;
+     const lines=chunk.value.split('\n');
+     for(let index=0;index<lines.length-1;index++){
+      const line=fragments.length?fragments.concat(lines[index]).join(''):lines[index];fragments=[];
+      if(line){applyRecord(line);records++;await paint();}
+     }
+     if(lines[lines.length-1])fragments.push(lines[lines.length-1]);
+     await paint();
+    }
+    if(fragments.length)applyRecord(fragments.join(''));
+    return result;
+   }
+   let payload=await readPayload('sales',statusNode);
+   window.__loadDashboardKind=async kind=>{
+    if(!['sales','transport'].includes(kind))throw Error('지원하지 않는 화면입니다.');
+    if(window.__DASHBOARD_DATA__?.[kind])return;
+    const progress=document.createElement('p');progress.style.cssText='padding:32px;font:15px system-ui;color:#79523e';
+    progress.textContent=(kind==='sales'?'발매':'운송')+' 자료를 준비하고 있습니다…';
+    document.body.replaceChildren(progress);window.__DASHBOARD_DATA__={};
+    await new Promise(resolve=>setTimeout(resolve,0));
+    const next=await readPayload(kind,progress);window.__DASHBOARD_DATA__=next.data;
+   };
+   payload.html=payload.html.replace('window.showDashboard=(kind,view)=>{','window.showDashboard=async(kind,view)=>{await window.__loadDashboardKind(kind);');
    verified=true;
    let saved=true;
    if(!savedKey){try{if(remember?.checked){await storage('put',passwordKey);await window.DashboardRemember?.save(passwordKey);}else await forget();}catch{saved=false;}}
-   window.__DASHBOARD_DATA__=payload.data;document.open();document.write(payload.html);document.close();
+   window.__DASHBOARD_DATA__=payload.data;payload.data=null;document.open();document.write(payload.html);document.close();
    addLogout();new MutationObserver(addLogout).observe(document.body,{childList:true});
    if(!saved)alert('대시보드는 열렸지만 이 브라우저에서 자동 로그인을 저장할 수 없습니다. 다음 접속 때 비밀번호를 입력해 주세요.');
   }catch(error){
