@@ -62,7 +62,7 @@
    const decoded=new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'));
    let payload;
    if(m.format==='jsonl-v1'){
-    payload={};let pending='';
+    payload={};let pending='',records=0,lastPaint=performance.now();
     const reader=decoded.pipeThrough(new TextDecoderStream()).getReader();
     function applyRecord(line){
      const record=JSON.parse(line),path=record.p;
@@ -81,7 +81,13 @@
      pending+=chunk.value;let boundary;
      while((boundary=pending.indexOf('\n'))>=0){
       const line=pending.slice(0,boundary);pending=pending.slice(boundary+1);
-      if(line)applyRecord(line);
+      if(line){
+       applyRecord(line);records++;
+       if(performance.now()-lastPaint>80){
+        statusNode.textContent='자료를 펼치고 있습니다… '+records.toLocaleString()+'개 묶음 처리';
+        await new Promise(resolve=>setTimeout(resolve,0));lastPaint=performance.now();
+       }
+      }
      }
     }
     if(pending.trim())applyRecord(pending);
