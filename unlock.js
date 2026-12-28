@@ -39,8 +39,15 @@
    // Persist a non-extractable key, never a plaintext password. Re-derive for
    // each snapshot's salt so normal data publications retain automatic login.
    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:decode(m.salt),iterations:m.iterations,hash:'SHA-256'},passwordKey,{name:'AES-GCM',length:256},false,['decrypt']);
-   const response=await fetch(m.payload,{cache:'no-store'});if(!response.ok)throw Error('암호화 자료를 불러올 수 없습니다.');
-   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(m.nonce),additionalData:new TextEncoder().encode('dashboard-v1')},key,await response.arrayBuffer());
+   const names=m.parts||[m.payload];
+   if(!Array.isArray(names)||!names.length||names.some(name=>!/^dashboard(?:[.]part[0-9]+)?[.]enc$/.test(name)))throw Error('지원하지 않는 자료 형식입니다.');
+   const chunks=await Promise.all(names.map(async name=>{
+    const response=await fetch(name,{cache:'no-store'});
+    if(!response.ok)throw Error('암호화 자료를 불러올 수 없습니다.');
+    return response.arrayBuffer();
+   }));
+   const encrypted=await new Blob(chunks).arrayBuffer();
+   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(m.nonce),additionalData:new TextEncoder().encode('dashboard-v1')},key,encrypted);
    const payload=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).json();verified=true;
    let saved=true;
    if(!savedKey){try{if(remember?.checked){await storage('put',passwordKey);await window.DashboardRemember?.save(passwordKey);}else await forget();}catch{saved=false;}}
