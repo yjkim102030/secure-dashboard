@@ -89,6 +89,8 @@
     else if(u.pathname==='/api/companies'){
      const captures=Object.keys(manifest.assets).filter(k=>/^companies-\d{8}$/.test(k)).map(k=>k.slice(10)).sort().reverse();
      result={...await decrypt('companies-'+date),captures};
+     const flightAsset='ibs-flights-'+date;
+     if(manifest.assets[flightAsset])result.flight_sales=await decrypt(flightAsset);
     }
     else if(['/api/route','/api/route-fuel'].includes(u.pathname)){
      const month=bundle.months.includes(q.get('month'))?q.get('month'):bundle.months[0];
