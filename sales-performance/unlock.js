@@ -70,6 +70,12 @@
      }
     }
     else if(u.pathname==='/api/remark-views')result=await decrypt('remarks-'+(q.get('mode')||'bi')+'-'+date);
+    else if(u.pathname==='/api/dashboard'&&q.get('mode')==='nonblock'){
+     const captures=Object.keys(manifest.assets).filter(k=>/^nonblock-[0-9]{8}$/.test(k)).map(k=>k.slice(9)).sort().reverse();
+     if(!captures.length)throw Error('하드블록 제외 작성분이 없습니다.');
+     const selected=captures.includes(date)?date:captures[0];
+     result={...await decrypt('nonblock-'+selected),captures};
+    }
     else if(u.pathname==='/api/dashboard'){
      // A saved report's own date list ends at its publication date.
      const mode=q.get('mode')||'bi',prefix=mode+'|';
